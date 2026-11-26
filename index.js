@@ -23,7 +23,7 @@ app.use((req, res, next) => {
 
 
 app.use(cors({
-  origin: 'https://kanbanproject-ycti.onrender.com/api',
+  origin: 'https://kanban-project-rho-three.vercel.app',
   credentials: true
 }));
 app.use(morgan('dev'));
