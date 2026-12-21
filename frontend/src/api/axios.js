@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-    baseURL: 'https://kanbanproject-1irs.onrender.com/api',
+    baseURL: 'https://kanbanproject-ycti.onrender.com/api',
     withCredentials: true,
 });
 
