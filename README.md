@@ -59,7 +59,7 @@ createdb kanban
 psql kanban -f db.sql
 
 # Terminal 1 — backend
-cd server
+
 npm install
 cp .env.example .env     # fill in DATABASE_URL and the other variables
 npm run dev
