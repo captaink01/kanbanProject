@@ -28,6 +28,10 @@ async function database(port, legacySetup) {
     database: 'postgres',
     password,
   });
+  // A terminal interrupt can reach the database before the HTTP process.
+  pool.on('error', (err) => {
+    if (err.code !== '57P01') console.error('Temporary database connection failed', err.code);
+  });
   const close = async () => {
     await pool.end();
     await pg.stop();
