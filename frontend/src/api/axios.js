@@ -1,82 +1,52 @@
+import { write } from '../storage';
 import axios from 'axios';
-
-const api = axios.create({
-    baseURL: 'https://kanbanproject-ycti.onrender.com/api',
-    withCredentials: true,
-});
-
-let accessToken = null;
-
-export const setAccessToken = (token) => {
-    accessToken = token;
-};
-
+const api = axios.create({ baseURL: '/api', timeout: 65000 });
+let accessToken;
+let refreshing;
+export function setToken(value) {
+  accessToken = value;
+}
+export function restore() {
+  if (!refreshing) {
+    refreshing = api
+      .post('/refresh-token')
+      .then(({ data }) => {
+        setToken(data.accessToken);
+        return data.user;
+      })
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+  return refreshing;
+}
 api.interceptors.request.use((config) => {
-    if (accessToken) {
-        config.headers.Authorization = `Bearer ${accessToken}`;
-    }
-    return config;
+  if (accessToken) config.headers.Authorization = 'Bearer ' + accessToken;
+  return config;
 });
-
-let isRefreshing = false;
-let failedQueue = [];
-
-const processQueue = (error, token = null) => {
-    failedQueue.forEach(({ resolve, reject }) => {
-        if (error) {
-            reject(error);
-        } else {
-            resolve(token);
-        }
-    });
-    failedQueue = [];
-};
-
 api.interceptors.response.use(
-    (response) => response,
-    async (error) => {
-        const originalRequest = error.config;
-
-        // 🚫 Don't try to refresh for auth endpoints
-        const isAuthEndpoint =
-            originalRequest.url.includes('/login') ||
-            originalRequest.url.includes('/signup') ||
-            originalRequest.url.includes('/refresh-token');
-
-        if (isAuthEndpoint || error.response?.status !== 401 || originalRequest._retry) {
-            return Promise.reject(error);
-        }
-
-        if (isRefreshing) {
-            return new Promise((resolve, reject) => {
-                failedQueue.push({ resolve, reject });
-            })
-                .then((token) => {
-                    originalRequest.headers.Authorization = `Bearer ${token}`;
-                    return api(originalRequest);
-                })
-                .catch((err) => Promise.reject(err));
-        }
-
-        originalRequest._retry = true;
-        isRefreshing = true;
-
-        try {
-            const { data } = await api.post('/refresh-token');
-            const newAccessToken = data.accessToken;
-            setAccessToken(newAccessToken);
-            processQueue(null, newAccessToken);
-            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-            return api(originalRequest);
-        } catch (refreshError) {
-            processQueue(refreshError, null);
-            setAccessToken(null);
-            window.location.href = '/login';
-            return Promise.reject(refreshError);
-        } finally {
-            isRefreshing = false;
-        }
+  (r) => r,
+  async (error) => {
+    const config = error.config;
+    if (
+      !config ||
+      (!config.url.startsWith('/projects') && !config.url.startsWith('/lists')) ||
+      error.response?.status !== 401 ||
+      config.retried
+    )
+      throw error;
+    config.retried = true;
+    try {
+      if (config.headers.Authorization === 'Bearer ' + accessToken || !accessToken) await restore();
+    } catch (err) {
+      if (err.response?.status === 401) {
+        write('daymark.session', null);
+        setToken(null);
+        location.replace('/login');
+      }
+      throw err;
     }
+    return api(config);
+  },
 );
-
 export default api;
