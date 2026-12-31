@@ -23,3 +23,4 @@ ALTER TABLE tasks ADD CHECK (position >= 0),
 CREATE INDEX project_owner ON projects(user_id, created_at DESC);
 CREATE INDEX token_owner ON refresh_tokens(user_id);
 CREATE INDEX token_expiry ON refresh_tokens(expires_at);
+CREATE INDEX users_email_lower ON users(lower(email));

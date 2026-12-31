@@ -7,7 +7,7 @@ const { rateLimit } = require('express-rate-limit');
 const { handleError, HttpError } = require('./middleware/input');
 module.exports = function createApp(pool, env) {
   const app = express();
-  const production = env.NODE_ENV === 'production';
+  const production = env.NODE_ENV === 'production' || env.RENDER === 'true';
   if (
     !env.ACCESS_TOKEN_SECRET ||
     !env.REFRESH_TOKEN_SECRET ||

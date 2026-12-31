@@ -8,15 +8,16 @@ const migrate = require('../db/migrate');
 const createApp = require('../app');
 async function database(port, legacySetup) {
   const password = randomBytes(24).toString('hex');
+  const dir = mkdtempSync(join(tmpdir(), 'daymark-'));
   const pg = new EmbeddedPostgres({
-    databaseDir: mkdtempSync(join(tmpdir(), 'daymark-')),
+    databaseDir: dir,
     port,
     user: 'postgres',
     password,
     persistent: false,
-    onLog: () => {},
+    onLog: process.env.PG_DEBUG ? console.log : () => {},
     autoRehydrateSymlinks: true,
-    postgresFlags: ['-c', 'listen_addresses=127.0.0.1'],
+    postgresFlags: ['-c', 'listen_addresses=127.0.0.1', '-k', dir],
   });
   await pg.initialise();
   await pg.start();

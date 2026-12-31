@@ -30,7 +30,9 @@ exports.signup = async (req, res) => {
   const { email, password } = rules.signup.parse(req.body);
   const hash = await bcrypt.hash(password, 12);
   const result = await req.db.query(
-    'INSERT INTO users(email,password_hash) VALUES($1,$2) ON CONFLICT(email) DO NOTHING RETURNING id,email',
+    `INSERT INTO users(email,password_hash)
+     SELECT $1::text,$2::text WHERE NOT EXISTS (SELECT 1 FROM users WHERE lower(email)=$1)
+     ON CONFLICT(email) DO NOTHING RETURNING id,email`,
     [email.toLowerCase(), hash],
   );
   if (!result.rowCount) throw new rules.HttpError(409, 'Email already registered');

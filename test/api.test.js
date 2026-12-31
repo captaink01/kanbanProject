@@ -10,7 +10,7 @@ let db, api, owner, other;
 const profile = { email: 'ada@example.com', password: 'sample-pass-123' };
 async function legacy(pool) {
   await pool.query(readFileSync(join(__dirname, '../db.sql'), 'utf8'));
-  await pool.query(`INSERT INTO users(email,password_hash) VALUES ('old@example.com','fixture');
+  await pool.query(`INSERT INTO users(email,password_hash) VALUES ('Old@example.com','fixture');
  INSERT INTO projects(name,user_id) SELECT 'Old',id FROM users;
  INSERT INTO lists(title,position,project_id) SELECT 'Done',4,id FROM projects;
  INSERT INTO tasks(content,position,list_id) SELECT 'A',3,id FROM lists;
@@ -55,6 +55,12 @@ test('upgrades existing boards once, preserving tied cards and repairing gaps', 
   assert.deepEqual((await db.pool.query('SELECT position,is_done FROM lists')).rows, [
     { position: 0, is_done: true },
   ]);
+});
+test('signup respects existing mixed-case addresses', async () => {
+  await api
+    .post('/api/signup')
+    .send({ ...profile, email: 'old@example.com' })
+    .expect(409);
 });
 test('bad credentials and malformed requests are rejected', async () => {
   await api.get('/api/projects').expect(401);
