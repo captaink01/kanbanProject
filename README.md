@@ -1,71 +1,66 @@
-# Kanban-style  Project Management Tool
+# Daymark · Kanban project boards
 
-A Kanban-style project management tool. Users create projects, add task lists (like "To Do", "In Progress" and "Done"), and move tasks between lists with drag-and-drop.
+[Open the live board](https://kanban-project-rho-three.vercel.app/) · [Engineering walkthrough](docs/engineering.md) · [Deployment](docs/deployment.md) · [CI results](https://github.com/captaink01/kanbanProject/actions/workflows/checks.yml)
 
-**Live demo:**https://kanban-project-rho-three.vercel.app/
-**API:** https://kanbanproject-ycti.onrender.com
+Daymark is a personal project planner built with React, Express and PostgreSQL. Try the sample website redesign or sign in to manage private projects across devices.
 
-> **Note:** The backend runs on a free hosting tier, so the first load can take up to a minute while the server wakes up. After that it's fast.
+![Daymark showing tasks grouped by status and priority](docs/desktop-light.png)
 
-Demo account:
-- Email: `demo@example.com` / Password: `password123`
-- Or sign up with your own account.
+[Desktop in dark mode](docs/desktop-dark.png) · [Phone in light mode](docs/mobile-light.png) · [Phone in dark mode](docs/mobile-dark.png)
 
-## Tech stack
+## Try it in a minute
 
-| Layer | Choice |
-|---|---|
-| Frontend | React + Vite |
-| Backend | Node.js + Express |
-| Database | PostgreSQL |
-| Deployment | Vercel (frontend) + Render (backend) + Neon (PostgreSQL) |
+1. Open the demo and select **Design the landing page**. Edit its description, priority or due date.
+2. Drag the card into **Done**. Watch the completion count change. On a phone, use the two arrows on the card to pick a destination and position.
+3. Search the description, filter by priority, then clear the filters. Switch themes with the moon or sun and reload.
+4. Open the sidebar for **Take a tour**, **All projects** or **Reset demo**.
 
-## Architecture
+Each browser has its own sample data. Reset replaces local demo projects. Signing in opens a separate workspace backed by PostgreSQL. The hosted API can take a minute to wake up. The demo runs independently.
 
-```
-┌──────────────┐       HTTPS        ┌──────────────────┐       ┌────────────┐
-│  React SPA   │ ─────────────────▶ │   Express API    │ ────▶ │ PostgreSQL │
-│   (Vercel)   │ ◀───────────────── │    (Render)      │ ◀──── │   (Neon)   │
-└──────────────┘        JSON        └──────────────────┘       └────────────┘
-```
+## Run locally in WSL or Linux
 
-The frontend and backend are separate deployments. The frontend is a static bundle. The backend is a Node process connected to a managed PostgreSQL database.
-
-## What it does
-
-- **Projects:** create and manage multiple projects, each with its own board.
-- **Lists:** add task lists to a project (e.g. To Do, In Progress, Done).
-- **Tasks:** create, edit and delete tasks inside any list.
-- **Drag-and-drop:** move tasks between lists, and the new position is saved to the database.
-- **Accounts:** sign up and log in, and each user sees only their own projects.
-
-## Database
-
-The schema lives in `db.sql`. Run it once against an empty PostgreSQL database to create all the tables.
-
-## Known limitations (future work)
-
-- No real-time sync: changes made in another tab or by another user appear after a refresh.
-- No task assignees, due dates or comments.
-- No team sharing of projects.
-
-## Local development
-
-Requires Node 20+ and PostgreSQL.
+Use Node.js 24 and npm as a regular user. If you have nvm, run `nvm install` in the repository root to select the version in [.nvmrc](.nvmrc).
 
 ```bash
-# Database
-createdb kanban
-psql kanban -f db.sql
-
-# Terminal 1 — backend
-
-npm install
-cp .env.example .env     # fill in DATABASE_URL and the other variables
-npm run dev
-
-# Terminal 2 — frontend
-cd client
-npm install
-npm run dev
+git clone https://github.com/captaink01/kanbanProject.git
+cd kanbanProject
+npm ci
+npm ci --prefix frontend
+npm run sandbox
 ```
+
+In a second terminal at the repository root, run `npm run dev --prefix frontend` and visit [localhost:5173](http://localhost:5173). Vite forwards requests under `/api` to port 5000. The sandbox uses temporary PostgreSQL on port 55433. Account data goes away when it stops. For a persistent database, follow the [configuration guide](docs/deployment.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+  UI[React and Vite] -->|Demo| Local[Browser storage]
+  UI -->|Account via /api| Proxy[Vite or Vercel]
+  Proxy --> API[Express on Node.js]
+  API -->|Parameterized SQL| DB[(PostgreSQL)]
+```
+
+- [Board state](frontend/src/board.js) drives instant UI updates and the local demo. [Board.jsx](frontend/src/pages/Board.jsx) reloads the saved account board after each write.
+- [Board service](services/board.js) loads a project in a single query. Project locks and [database constraints](db/migrations/001_board.sql) maintain card order during simultaneous edits.
+- [Session handling](controllers/authController.js) pairs short-lived access tokens with rotating HttpOnly refresh cookies. Each account owns its projects. [Input validation](middleware/input.js) runs at the API boundary.
+- [Theme controls](frontend/src/components/Controls.jsx) use system preference on first visit and remember manual choices. To move a card or column by keyboard, focus its drag handle, press Space, use the arrow keys, then press Space to drop or Escape to cancel.
+
+## Verify changes
+
+Run from the repository root after installing both dependency sets.
+
+```bash
+npm test
+npm run lint --prefix frontend
+npm test --prefix frontend
+npm run build --prefix frontend
+(cd frontend && npx playwright install --with-deps chromium)
+npm run e2e --prefix frontend
+```
+
+The API suite starts isolated PostgreSQL on port 55432. Stop the sandbox before the browser suite, which needs ports 55433, 5017 and 4173. Browser tests use the latest production build. Set `CHROMIUM_PATH` to use a local Chromium executable. [GitHub Actions](.github/workflows/checks.yml) runs the checks on pull requests and pushes to main.
+
+## Scope
+
+The app supports personal boards. It does not include team invitations, live co-editing, email verification or password recovery. Changes made in another tab appear on reload. Filters run in the browser over the current board. For very large projects, measure payload size and render time before adding pagination or virtualization.

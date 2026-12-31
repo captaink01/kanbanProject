@@ -1,18 +1,11 @@
 const jwt = require('jsonwebtoken');
-
+const { HttpError } = require('./input');
 module.exports = (req, res, next) => {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return res.status(401).json({ error: 'Access token required' });
-    }
-
-    const token = authHeader.split(' ')[1];
-
-    try {
-        const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
-        req.user = decoded; // { userId, email, iat, exp }
-        next();
-    } catch (err) {
-        return res.status(401).json({ error: 'Invalid or expired access token' });
-    }
+  const token = req.get('Authorization')?.match(/^Bearer (\S+)$/)?.[1];
+  try {
+    req.user = jwt.verify(token, req.app.locals.auth.access, { algorithms: ['HS256'] });
+  } catch {
+    throw new HttpError(401, 'Please sign in again');
+  }
+  next();
 };

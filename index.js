@@ -1,50 +1,18 @@
-require('dotenv').config();
-const express = require('express');
-const cors = require('cors');
-const morgan = require('morgan');
-const authRoutes = require('./routes/auth');
-const cookieParser = require('cookie-parser');
-const app = express();
-const port = process.env.PORT || 5000;
-const projectRoutes = require('./routes/projects');
-const listRoutes = require('./routes/lists');
-const taskRoutes = require('./routes/tasks');
-
-
-
-
-// Make pool available to routes via req.db (middleware)
+require('dotenv').config({ quiet: true });
 const pool = require('./db/pool');
-app.use((req, res, next) => {
-    req.db = pool;
-    next();
-});
-
-
-
-app.use(cors({
-  origin: 'https://kanban-project-rho-three.vercel.app',
-  credentials: true
-}));
-app.use(morgan('dev'));
-app.use(express.json());
-app.use(cookieParser()); 
-app.use('/api', authRoutes); 
-app.use('/api/projects', projectRoutes);
-app.use('/api/projects/:projectId/lists', listRoutes);
-app.use('/api/lists/:listId/tasks', taskRoutes);
-
-// Basic route
-app.get('/', (req, res) => {
-    res.json({ message: 'Kanban API is running' });
-});
-
-// Error handler
-app.use((err, req, res, next) => {
-    console.error(err.stack);
-    res.status(err.status || 500).json({ error: err.message || 'Internal Server Error' });
-});
-
-app.listen(port, () => {
-    console.log(`Server running on port ${port}`);
+const migrate = require('./db/migrate');
+const app = require('./app')(pool, process.env);
+async function start() {
+  await migrate(pool);
+  const server = app.listen(process.env.PORT || 5000, () => console.log('Kanban API ready'));
+  function stop() {
+    server.close(() => pool.end());
+    setTimeout(() => process.exit(1), 20000).unref();
+  }
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+}
+start().catch((err) => {
+  console.error('Startup failed. Check database connectivity and migrations.', err.code);
+  process.exit(1);
 });
